@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  phone        String    @unique
+  name         String
+  role         String    @default("BUYER")
+  language     String    @default("en")
+  latitude     Float?
+  longitude    Float?
+  district     String?
+  state        String    @default("Tamil Nadu")
+  isVerified   Boolean   @default(false)
+  verifiedById Int?
+  profilePhoto String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  products         Product[]
+  buyerOrders      Order[]     @relation("BuyerOrders")
+  reviewsGiven     Review[]    @relation("ReviewsGiven")
+  reviewsReceived  Review[]    @relation("ReviewsReceived")
+  fieldAgent       FieldAgent?
+  raisedDisputes   Dispute[]   @relation("RaisedDisputes")
+  assignedDisputes Dispute[]   @relation("AssignedDisputes")
+  otpSessions      OTPSession[]
+}
+
+model OTPSession {
+  id        Int      @id @default(autoincrement())
+  phone     String
+  otp       String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [phone], references: [phone])
+}
+
+model Product {
+  id                Int      @id @default(autoincrement())
+  farmerId          Int
+  name              String
+  category          String
+  description       String?
+  price             Float
+  unit              String   @default("kg")
+  quantityAvailable Float    @default(0)
+  imageUrls         String   @default("[]")
+  voiceNoteUrl      String?
+  status            String   @default("PENDING_REVIEW")
+  aiQualityNote     String?
+  suggestedPriceMin Float?
+  suggestedPriceMax Float?
+  district          String?
+  state             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  farmer      User        @relation(fields: [farmerId], references: [id])
+  orderItems  OrderItem[]
+  marketPrice MarketPrice? @relation(fields: [district, name], references: [district, crop])
+}
+
+model Order {
+  id              Int      @id @default(autoincrement())
+  buyerId         Int
+  totalAmount     Float
+  status          String   @default("PLACED")
+  deliveryAddress String
+  deliveryLat     Float?
+  deliveryLng     Float?
+  fieldAgentId    Int?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  buyer      User        @relation("BuyerOrders", fields: [buyerId], references: [id])
+  fieldAgent FieldAgent? @relation(fields: [fieldAgentId], references: [id])
+  items      OrderItem[]
+  disputes   Dispute[]
+}
+
+model OrderItem {
+  id           Int      @id @default(autoincrement())
+  orderId      Int
+  productId    Int
+  farmerId     Int
+  quantity     Float
+  priceAtOrder Float
+  status       String   @default("PLACED")
+  createdAt    DateTime @default(now())
+
+  order   Order   @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model Review {
+  id         Int      @id @default(autoincrement())
+  reviewerId Int
+  farmerId   Int
+  orderId    Int
+  freshness  Int
+  quality    Int
+  packaging  Int
+  timeliness Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  reviewer User @relation("ReviewsGiven", fields: [reviewerId], references: [id])
+  farmer   User @relation("ReviewsReceived", fields: [farmerId], references: [id])
+}
+
+model FieldAgent {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @unique
+  zone           String
+  commissionRate Float    @default(0.05)
+  totalEarned    Float    @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id])
+  orders Order[]
+}
+
+model MarketPrice {
+  id         Int      @id @default(autoincrement())
+  crop       String
+  district   String
+  state      String
+  minPrice   Float
+  maxPrice   Float
+  modalPrice Float
+  unit       String   @default("Quintal")
+  date       String
+  source     String   @default("Agmarknet")
+  createdAt  DateTime @default(now())
+
+  products Product[]
+
+  @@unique([crop, district])
+}
+
+model Dispute {
+  id              Int      @id @default(autoincrement())
+  orderId         Int
+  raisedById      Int
+  assignedAdminId Int?
+  reason          String
+  evidence        String?
+  status          String   @default("OPEN")
+  resolution      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  order         Order  @relation(fields: [orderId], references: [id])
+  raisedBy      User   @relation("RaisedDisputes", fields: [raisedById], references: [id])
+  assignedAdmin User?  @relation("AssignedDisputes", fields: [assignedAdminId], references: [id])
+}
